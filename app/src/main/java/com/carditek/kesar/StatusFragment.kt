@@ -215,23 +215,7 @@ class StatusFragment : Fragment() {
         binding.textBattery.text = "SYDANTEK LIPO BAT: $batteryPercentage%"
         Log.i("Battery", "Battery Percentage: $batteryPercentage%")
     }
-//this ready to go banner code
 
-//    @SuppressLint("SetTextI18n")
-//    private fun updateReadyBanner(kbPerSec: Float, isConnected: Boolean) {
-//        val banner = binding.textReadyBanner
-//        val show = isConnected && kbPerSec in 24f..28.9f
-//
-//        if (show) {
-//            banner.text = "Ready to Go"
-//            banner.visibility = View.VISIBLE
-//        } else {
-//            banner.visibility = View.GONE
-//        }
-//        // Check for pending device commands when device connects
-//        checkPendingDeviceCommand()
-//        Log.d("READY", "connected=$isConnected  kbps=$kbPerSec  show=$show")
-//    }
     // september 15 added for switch
     /**
      * Initialize switch state and appearance

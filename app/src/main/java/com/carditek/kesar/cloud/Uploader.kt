@@ -282,16 +282,24 @@ class Uploader @Inject constructor(
         private val account: Account
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+            Log.i(TAG, "CHUNK_WORKER_STARTED")
             val address = inputData.getString(KEY_ADDRESS)!!
             val stamp = inputData.getInt(KEY_TIMESTAMP, -1)
+            Log.i(TAG, "CHUNK_LOOKUP address=$address stamp=$stamp")
             val chunk = chunks.get(address, stamp)
+            Log.i(TAG, "CHUNK_LOOKUP_RESULT found=${chunk != null}")
             if (chunk == null) {
                 Log.e(TAG, "Couldn't find chunk: $address/$stamp")
                 firebase.recordException(Exception("Couldn't find chunk: $address/$stamp"))
                 Result.failure()
             } else {
                 try {
+                    Log.i(
+                        TAG,
+                        "CHUNK_UPLOAD_START address=$address stamp=$stamp bytes=${chunk.data.size}"
+                    )
                     backend.store(chunk)
+                    Log.i(TAG, "CHUNK_UPLOAD_SUCCESS address=$address stamp=$stamp")
                     chunks.delete(address, stamp)
                     ++state.stats.cloud.upload
                     state.stats.cloud.pending = chunks.count()
@@ -301,7 +309,9 @@ class Uploader @Inject constructor(
                     Log.d(TAG, "one-------------------------------")
                     Result.success(workDataOf(KEY_RESULT to result))
                 } catch (e: CloudBackend.HttpException) {
+                    Log.e(TAG, "CHUNK_UPLOAD_HTTP_FAILED code=${e.code}", e)
                     if (e.code == 401) {
+                        Log.w(TAG, "CHUNK_AUTH_FAILED refreshing account token")
                         // Permissions failure.  Perhaps token expired?
                         account.refresh()
                         Log.d(TAG, "RE---401 error_1-------------------------------")

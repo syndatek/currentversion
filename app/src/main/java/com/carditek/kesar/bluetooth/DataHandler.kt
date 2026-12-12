@@ -1,4 +1,5 @@
 package com.carditek.kesar.bluetooth
+import com.carditek.kesar.noise.FiftyHzMonitor
 import android.os.SystemClock
 import android.util.Log
 import com.carditek.kesar.Cache
@@ -20,10 +21,12 @@ class DataHandler @Inject constructor(
     private val uploader: Uploader,//Object for uploading ECG data to cloud.
     private val cache: Cache,//Stores ECG data locally.
     private val edgeComputingProcessor: EdgeComputingProcessor,//Processes ECG signals locally.
-    private val state: State//Stores packet statistics and connection state.
+    private val state: State,//Stores packet statistics and connection state.
+    private val fiftyHzMonitor: FiftyHzMonitor
 )  {
     // Use a proper coroutine scope tied to the lifecycle of DataHandler
     private val handlerJob = SupervisorJob()
+
     private val handlerScope = CoroutineScope(handlerJob + Dispatchers.IO)
     // LiveData for battery percentage
     private val _batteryPercentage = MutableLiveData<Int>().apply{value=100}
@@ -32,6 +35,8 @@ class DataHandler @Inject constructor(
     //PACKET STATISTICS
     private val packets = state.stats.packets//Tracks packet statistics.
     private val bytes = state.stats.bytes//Tracks total bytes received.
+
+    private var lastSeenPacketSkips = packets.skips
 //TIMEBASE INITIALIZATION
     // Initialize the timebase, next, buffer, etc.
     private val timebase = System.currentTimeMillis() - SystemClock.elapsedRealtime() //Creates synchronized timestamp reference. Used for ECG timing.
@@ -79,6 +84,10 @@ class DataHandler @Inject constructor(
 
         // Process the serial numbers, reinitializing buffer if necessary
         val actual = Protocol.serial(packet)//Extracts packet serial number.
+//        Log.d(TAG, "BLE SERIAL: $actual")
+        Log.w(TAG, "Got $actual, expected $next")
+        // Send each BLE packet to the independent 50 Hz monitor.
+        fiftyHzMonitor.acceptPacket(packet, actual)
 
        // PACKET LOSS DETECTION
         if (actual != next) { //Checks if packet sequence is broken.
@@ -130,6 +139,18 @@ class DataHandler @Inject constructor(
                 offset + PAYLOAD_BYTES - PAYLOAD_BYTES_PER_SECOND
                         until offset + PAYLOAD_BYTES
             )
+            // 50 Hz monitoring: check packet continuity for this second.
+            val currentSkipCount = packets.skips
+
+            val blockHasNoPacketLoss =
+                currentSkipCount == lastSeenPacketSkips
+
+            lastSeenPacketSkips = currentSkipCount
+//
+//            fiftyHzMonitor.acceptRawSecond(
+//                rawData = rawData,
+//                isComplete = blockHasNoPacketLoss
+//            )
 
             // Path 1: EDGE COMPUTING
             // Process: Decimate → Filter → HR → SNR → Sat → LiveData (UI)

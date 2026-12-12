@@ -19,6 +19,93 @@
             android:id="@+id/live_webview"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
+
+
+
+        <!-- 50 Hz Monitoring Results Card -->
+        <LinearLayout
+            android:id="@+id/layout50HzResults"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_margin="8dp"
+            android:padding="12dp"
+            android:background="@drawable/bg_50hz_card"
+            android:elevation="4dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="50 Hz Interference Monitoring"
+                android:textColor="#172B4D"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:paddingBottom="4dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="20-second analysis • Lead I and Lead II"
+                android:textColor="#667085"
+                android:textSize="11sp"
+                android:gravity="center"
+                android:paddingBottom="10dp" />
+
+            <TextView
+                android:id="@+id/tv50HzGroup1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:padding="10dp"
+                android:background="@drawable/bg_50hz_item"
+                android:text="1–5 sec\nWaiting..."
+                android:textColor="#202124"
+                android:textSize="12sp"
+                android:gravity="start"
+                android:maxLines="6" />
+
+            <TextView
+                android:id="@+id/tv50HzGroup2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:padding="10dp"
+                android:background="@drawable/bg_50hz_item"
+                android:text="6–10 sec\nWaiting..."
+                android:textColor="#202124"
+                android:textSize="12sp"
+                android:gravity="start"
+                android:maxLines="6" />
+
+            <TextView
+                android:id="@+id/tv50HzGroup3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:padding="10dp"
+                android:background="@drawable/bg_50hz_item"
+                android:text="11–15 sec\nWaiting..."
+                android:textColor="#202124"
+                android:textSize="12sp"
+                android:gravity="start"
+                android:maxLines="6" />
+
+            <TextView
+                android:id="@+id/tv50HzGroup4"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="10dp"
+                android:background="@drawable/bg_50hz_item"
+                android:text="16–20 sec\nWaiting..."
+                android:textColor="#202124"
+                android:textSize="12sp"
+                android:gravity="start"
+                android:maxLines="6" />
+
+        </LinearLayout>
+
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_add_note"
             android:layout_width="wrap_content"

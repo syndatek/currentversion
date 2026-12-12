@@ -24,6 +24,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import javax.inject.Inject
+import com.carditek.kesar.noise.FiftyHzMonitor
+import com.carditek.kesar.noise.FiftyHzGroupResult
+import com.carditek.kesar.noise.FiftyHzSecondResult
 
 @AndroidEntryPoint
 class LiveFragment : WebViewFragment() {
@@ -40,6 +43,8 @@ class LiveFragment : WebViewFragment() {
     lateinit var noteDao: NoteDao
     @Inject
     lateinit var medicalHistoryUploadNotifier: MedicalHistoryUploadNotifier
+    @Inject
+    lateinit var fiftyHzMonitor: FiftyHzMonitor
 
     private lateinit var binding: FragmentLiveBinding
 //    private var maxTimestampsLimit: Int? = null    // this is for the autorecord off
@@ -66,13 +71,24 @@ class LiveFragment : WebViewFragment() {
 
     override fun webView(): WebView = binding.liveWebview
 
-    private fun maybeEnable() {
-        binding.fabRecord.isEnabled =
-            device.address.value?.isNotEmpty() == true && patient.empty.value == false
-        binding.fabAddNote.isEnabled =
-            device.address.value?.isNotEmpty() == true &&
+//    private fun maybeEnable() {
+//        binding.fabRecord.isEnabled =
+//            device.address.value?.isNotEmpty() == true && patient.empty.value == false
+//        binding.fabAddNote.isEnabled =
+//            device.address.value?.isNotEmpty() == true &&
+//                patient.empty.value == false
+//    }
+private fun maybeEnable() {
+    binding.fabRecord.isEnabled =
+        appCache.bleConnectedLive.value == true &&
+        device.address.value?.isNotEmpty() == true &&
+                patient.empty.value == false &&
+                fiftyHzMonitor.isMonitoring.value != true
+
+    binding.fabAddNote.isEnabled =
+        device.address.value?.isNotEmpty() == true &&
                 patient.empty.value == false
-    }
+}
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -86,14 +102,185 @@ class LiveFragment : WebViewFragment() {
         device.address.observe(viewLifecycleOwner) { maybeEnable() }
         patient.empty.observe(viewLifecycleOwner) { maybeEnable() }
         device.recording.observe(viewLifecycleOwner) { maybeEnable() }
+        appCache.bleConnectedLive.observe(viewLifecycleOwner) { connected ->
+
+            Log.d(TAG, "BLE connection changed: $connected")
+
+            if (!connected && fiftyHzMonitor.isMonitoring.value == true) {
+                Log.w(TAG, "BLE disconnected during 50 Hz monitoring")
+
+                fiftyHzMonitor.stopOnDisconnect()
+            }
+
+            maybeEnable()
+        }
 
         patient.name.observe(viewLifecycleOwner) { fullName ->
             binding.tvPatientName.text =
                 if (!fullName.isNullOrBlank()) " ${extractOnlyName(fullName)}" else " : --"
         }
+//        fiftyHzMonitor.isMonitoring.observe(viewLifecycleOwner) {
+//            maybeEnable()
+//        }
+
+        fiftyHzMonitor.isMonitoring.observe(viewLifecycleOwner) { monitoring ->
+
+            maybeEnable()
+
+            update50HzResults(
+                fiftyHzMonitor.groups.value.orEmpty()
+            )
+        }
+
+
+
+        fiftyHzMonitor.groups.observe(viewLifecycleOwner) { groups ->
+            update50HzResults(groups)
+        }
 
         return binding.root
     }
+//    private fun update50HzResults(
+//
+//        groups: List<FiftyHzGroupResult>
+//    ) {
+//        binding.layout50HzResults.visibility =
+//            if (fiftyHzMonitor.isMonitoring.value == true) {
+//                View.VISIBLE
+//            } else {
+//                View.GONE
+//            }
+//
+//        binding.layout50HzResults.visibility =
+//            if (groups.isNotEmpty()) View.VISIBLE else View.GONE
+//
+//        binding.tv50HzGroup1.text = "1–5 sec\nWaiting..."
+//        binding.tv50HzGroup2.text = "6–10 sec\nWaiting..."
+//        binding.tv50HzGroup3.text = "11–15 sec\nWaiting..."
+//        binding.tv50HzGroup4.text = "16–20 sec\nWaiting..."
+//
+//        groups.forEach { group ->
+//
+//            val resultText = buildString {
+//                append("${group.startSecond}–${group.endSecond} sec\n")
+//
+//                group.seconds.forEach { second ->
+//
+//                    if (!second.complete || second.amplitude == null) {
+//                        append("S${second.second}: Incomplete\n")
+//                    } else {
+////                        append(
+////                            "S${second.second}: " +
+////                                    "L1 ${String.format(java.util.Locale.US, "%.1f", second.amplitude.lead1AmplitudeCounts)} | " +
+////                                    "L2 ${String.format(java.util.Locale.US, "%.1f", second.amplitude.lead2AmplitudeCounts)}\n"
+////                        )
+//                        append(
+//                            "S${second.second}: " +
+//                                    "L1 ${String.format(
+//                                        java.util.Locale.US,
+//                                        "%.1f",
+//                                        second.amplitude.lead1FrequencyHz
+//                                    )} Hz / " +
+//                                    "${String.format(
+//                                        java.util.Locale.US,
+//                                        "%.0f",
+//                                        second.amplitude.lead1AmplitudeCounts
+//                                    )} | " +
+//
+//                                    "L2 ${String.format(
+//                                        java.util.Locale.US,
+//                                        "%.1f",
+//                                        second.amplitude.lead2FrequencyHz
+//                                    )} Hz / " +
+//                                    "${String.format(
+//                                        java.util.Locale.US,
+//                                        "%.0f",
+//                                        second.amplitude.lead2AmplitudeCounts
+//                                    )}\n"
+//                        )
+//                    }
+//                }
+//            }
+//
+//            when (group.startSecond) {
+//                1 -> binding.tv50HzGroup1.text = resultText
+//                6 -> binding.tv50HzGroup2.text = resultText
+//                11 -> binding.tv50HzGroup3.text = resultText
+//                16 -> binding.tv50HzGroup4.text = resultText
+//            }
+//        }
+//
+//        if (fiftyHzMonitor.isMonitoring.value == true ||
+//            groups.isNotEmpty()
+//        ) {
+//            binding.layout50HzResults.visibility = View.VISIBLE
+//        }
+//    }
+
+
+
+    private fun update50HzResults(
+        groups: List<FiftyHzGroupResult>
+    ) {
+        // Show results only while 50 Hz monitoring is active.
+        binding.layout50HzResults.visibility =
+            if (fiftyHzMonitor.isMonitoring.value == true) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
+        binding.tv50HzGroup1.text = "1–5 sec\nWaiting..."
+        binding.tv50HzGroup2.text = "6–10 sec\nWaiting..."
+        binding.tv50HzGroup3.text = "11–15 sec\nWaiting..."
+        binding.tv50HzGroup4.text = "16–20 sec\nWaiting..."
+
+        groups.forEach { group ->
+
+            val resultText = buildString {
+                append("${group.startSecond}–${group.endSecond} sec\n")
+
+                group.seconds.forEach { second ->
+
+                    if (!second.complete || second.amplitude == null) {
+                        append("S${second.second}: Incomplete\n")
+                    } else {
+                        append(
+                            "S${second.second}: " +
+                                    "L1 ${String.format(
+                                        java.util.Locale.US,
+                                        "%.1f",
+                                        second.amplitude.lead1FrequencyHz
+                                    )} Hz / " +
+                                    "${String.format(
+                                        java.util.Locale.US,
+                                        "%.0f",
+                                        second.amplitude.lead1AmplitudeCounts
+                                    )} | " +
+                                    "L2 ${String.format(
+                                        java.util.Locale.US,
+                                        "%.1f",
+                                        second.amplitude.lead2FrequencyHz
+                                    )} Hz / " +
+                                    "${String.format(
+                                        java.util.Locale.US,
+                                        "%.0f",
+                                        second.amplitude.lead2AmplitudeCounts
+                                    )}\n"
+                        )
+                    }
+                }
+            }
+
+            when (group.startSecond) {
+                1 -> binding.tv50HzGroup1.text = resultText
+                6 -> binding.tv50HzGroup2.text = resultText
+                11 -> binding.tv50HzGroup3.text = resultText
+                16 -> binding.tv50HzGroup4.text = resultText
+            }
+        }
+    }
+
 
     override fun onStart() {
         super.onStart()
@@ -230,6 +417,8 @@ class LiveFragment : WebViewFragment() {
             device.firstTimestamp = ((System.currentTimeMillis() / 15000) * 15).toInt()
             Log.d(TAG, "Start timestamp saved: ${device.firstTimestamp}")
         }
+        fiftyHzMonitor.clearResults()
+        binding.layout50HzResults.visibility = View.GONE
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -251,6 +440,10 @@ class LiveFragment : WebViewFragment() {
 
     private fun stopRecordingAndSendTelegram() {
         device.setRecording(false)
+        fiftyHzMonitor.start()
+
+// Disable the Record button immediately
+        binding.fabRecord.isEnabled = false
         val firstTs = device.firstTimestamp
         val lastTs = ((System.currentTimeMillis() / 15000) * 15).toInt()
         val macId = device.address.value ?: "Unknown"
